@@ -31,15 +31,51 @@ st.markdown(
 st.sidebar.title("EcoTwin Navigation")
 page = st.sidebar.radio(
     "Select View",
-    ["Overview", "Policy Comparison", "Episode Explorer"],
+    ["Overview", "Policy Comparison", "Episode Explorer", "EDA Insights"],
 )
 
 reports_dir = Path("reports")
 summary_path = reports_dir / "evaluation_summary.json"
 episodes_path = reports_dir / "episode_metrics.csv"
+eda_path = reports_dir / "eda_summary.json"
 
 st.title("EcoTwin: Reinforcement Learning for Urban Carbon Dispersal")
-st.caption("Week 1 Interactive Dashboard — Open visitor access (no login required)")
+st.caption("Week 2 Interactive Dashboard — Open visitor access (no login required)")
+
+if page == "EDA Insights":
+    if not eda_path.exists():
+        st.info(
+            "EDA summary not found yet. Run `python -m src.eda_summary` "
+            "to generate `reports/eda_summary.json`."
+        )
+        st.stop()
+
+    eda_data = json.loads(eda_path.read_text(encoding="utf-8"))
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Rows", eda_data.get("rows", 0))
+    c2.metric("Zones", eda_data.get("zones", 0))
+    c3.metric("Mean Carbon (ppm)", eda_data.get("overall_mean_carbon_ppm", 0))
+    c4.metric("Wind-Carbon Corr", eda_data.get("wind_carbon_correlation", 0))
+
+    zone_df = pd.DataFrame(eda_data.get("zone_summary", []))
+    if not zone_df.empty:
+        st.subheader("Zone-Wise Emission & Carbon Summary")
+        fig_zone = px.bar(
+            zone_df,
+            x="zone_id",
+            y="mean_carbon_ppm",
+            color="zone_id",
+            title="Mean Ambient Carbon by Zone (ppm)",
+            template="plotly_white",
+        )
+        st.plotly_chart(fig_zone, use_container_width=True)
+        st.dataframe(zone_df, use_container_width=True)
+
+    peaks_df = pd.DataFrame(eda_data.get("top_3_peak_hours", []))
+    if not peaks_df.empty:
+        st.subheader("Top 3 Peak Carbon Hours")
+        st.dataframe(peaks_df, use_container_width=True)
+    st.stop()
 
 if not summary_path.exists() or not episodes_path.exists():
     st.info(
